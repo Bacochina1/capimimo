@@ -1,6 +1,7 @@
 import {runAiDemo} from './ai-demo.mjs';
 import {brandedEmail} from './email-template.mjs';
 import {emailAttachments} from './email-assets.mjs';
+import {handleAdminCrm} from './admin-crm.mjs';
 const COOKIE='__Host-capimimo_admin',LIFETIME=8*3600,ITERATIONS=100000;
 const enc=new TextEncoder();
 export const randomHex=(n=32)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -84,6 +85,7 @@ export function createAdminAPI(env,{now=()=>Math.floor(Date.now()/1000)}={}){
    const delivery=await first('SELECT * FROM deliveries WHERE purchase_id=?',row.id);
    return json({id:row.id,draftId:row.draft_id,planId:'celebrar',mode,status:'approved',amountCents:0,isAdmin:true,accessKey:key,createdAt:row.created_at*1000,requestedFormat:data.format,delivery:delivery?{id:delivery.public_id,url:origin+'/g/'+delivery.public_id,revision:delivery.revision,expiresAt:delivery.expires_at}:null});
   }
+  if(path.startsWith('/api/admin/crm/'))return await handleAdminCrm({path,method,url,request,env,user,now,db,query,first,run,limit,input,json,AdminError});
   throw new AdminError(404,'Ação não encontrada.');
  }
  return async request=>{try{return await dispatch(request);}catch(error){return json({error:error instanceof AdminError?error.message:'Não foi possível concluir agora. Tente novamente.'},error instanceof AdminError?error.status:503);}};
