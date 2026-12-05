@@ -413,10 +413,10 @@ function createAudioRig(audioSrc) {
 export function mountCapimimoBook(container, rawData = {}, options = {}) {
   const modeKey = BOOK_MODES[rawData.mode] ? rawData.mode : (BOOK_MODES[rawData.relationship] ? rawData.relationship : 'casal');
   const mode = BOOK_MODES[modeKey];
-  const sender = (rawData.sender || 'Edu').trim() || 'Edu';
-  const recipient = (rawData.recipient || 'Ana').trim() || 'Ana';
-  const specialDate = rawData.specialDate || '2024-02-12';
-  const city = (rawData.city || 'São Paulo, Brasil').trim();
+  const sender = (rawData.sender || 'Caio').trim() || 'Caio';
+  const recipient = (rawData.recipient || 'Bia').trim() || 'Bia';
+  const specialDate = rawData.specialDate || '2023-06-14';
+  const city = (rawData.city || 'Florianópolis, Brasil').trim();
   const letterText = (rawData.letter || rawData.message || (
     modeKey === 'casal'
       ? `Para ${recipient}, cada foto deste álbum guarda um instante em que eu tive certeza de que queria caminhar ao seu lado. Obrigado(a) por transformar dias comuns nas minhas memórias favoritas.`
@@ -487,7 +487,8 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
     noDodges: 0,
     proposalAccepted: false,
     contractSigned: false,
-    padlockLocked: false
+    padlockLocked: false,
+    secretsFound: new Set()
   };
 
   let isMobile = () => window.innerWidth < 820;
@@ -510,6 +511,8 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
   brand.append(brandImg, el('span', '', `${mode.label} · ${recipient}`));
 
   const topControls = el('div', 'cb-top-controls');
+  const secretChip = el('span', 'cb-secret-chip', '✨ 0/10');
+  secretChip.title = 'Segredos interativos descobertos neste álbum';
   const sumarioBtn = el('button', 'cb-icon-btn', 'Sumário');
   sumarioBtn.type = 'button';
   const muteBtn = el('button', 'cb-icon-btn', 'Som: ligado');
@@ -517,7 +520,7 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
   muteBtn.setAttribute('aria-pressed', 'false');
   const fsBtn = el('button', 'cb-icon-btn', 'Tela cheia');
   fsBtn.type = 'button';
-  topControls.append(sumarioBtn, muteBtn, fsBtn);
+  topControls.append(secretChip, sumarioBtn, muteBtn, fsBtn);
   if (typeof options.onClose === 'function') {
     const closeBtn = el('button', 'cb-icon-btn', 'Fechar ×');
     closeBtn.type = 'button';
@@ -638,9 +641,110 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
     return h;
   }
 
+  function burstParticles(host, kind = 'gold') {
+    if (!host || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const glyphs = kind === 'hearts' ? ['♥', '♥', '✦', '♡']
+      : kind === 'stars' ? ['✦', '★', '✧', '✦']
+      : kind === 'confetti' ? ['✦', '◆', '●', '★']
+      : ['✦', '✧', '✨', '•'];
+    const palette = kind === 'hearts' ? ['#ff5d87', '#ffd36b', '#ff8fab', '#ffffff']
+      : kind === 'confetti' ? ['#ffd36b', '#d92d58', '#3b82f6', '#34d399']
+      : ['#ffe596', '#ffd15c', '#ffffff', '#ff9fba'];
+    const layer = el('div', 'cb-burst-layer');
+    for (let i = 0; i < 14; i++) {
+      const p = el('span', 'cb-particle', glyphs[i % glyphs.length]);
+      const angle = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.3;
+      const dist = 36 + Math.random() * 68;
+      p.style.setProperty('--dx', `${Math.round(Math.cos(angle) * dist)}px`);
+      p.style.setProperty('--dy', `${Math.round(Math.sin(angle) * dist - 14)}px`);
+      p.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 240)}deg`);
+      p.style.color = palette[i % palette.length];
+      layer.append(p);
+    }
+    host.append(layer);
+    setTimeout(() => layer.remove(), 860);
+  }
+
+  function unlockSecret(key, hostEl, kind = 'gold') {
+    const isNew = !state.secretsFound.has(key);
+    state.secretsFound.add(key);
+    secretChip.textContent = `✨ ${state.secretsFound.size}/10`;
+    if (isNew) {
+      secretChip.classList.remove('is-bumped');
+      void secretChip.offsetWidth;
+      secretChip.classList.add('is-bumped');
+    }
+    burstParticles(hostEl, kind);
+  }
+
+  function downloadAlbumStoryCard() {
+    const cv = document.createElement('canvas');
+    cv.width = 1080;
+    cv.height = 1920;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const grad = ctx.createLinearGradient(0, 0, 0, 1920);
+    grad.addColorStop(0, coverTheme.bg);
+    grad.addColorStop(1, '#140c11');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1080, 1920);
+
+    ctx.strokeStyle = coverTheme.accent;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(52, 52, 976, 1816);
+
+    const finish = (img) => {
+      if (img) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(170, 310, 740, 820, 44);
+        ctx.clip();
+        const scale = Math.max(740 / img.width, 820 / img.height);
+        const w = img.width * scale;
+        const h = img.height * scale;
+        ctx.drawImage(img, 540 - w / 2, 720 - h / 2, w, h);
+        ctx.restore();
+        ctx.strokeStyle = coverTheme.accent;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.roundRect(170, 310, 740, 820, 44);
+        ctx.stroke();
+      }
+      ctx.fillStyle = coverTheme.accent;
+      ctx.font = 'bold 34px Nunito, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(mode.coverSubtitle, 540, 210);
+      ctx.fillStyle = coverTheme.ink;
+      ctx.font = 'bold 76px Fraunces, Georgia, serif';
+      ctx.fillText(coverTitle.slice(0, 26), 540, 1280);
+      ctx.font = 'bold 38px Nunito, Arial, sans-serif';
+      ctx.fillStyle = '#ffe9b8';
+      ctx.fillText(`De ${sender} para ${recipient}`, 540, 1370);
+      ctx.font = 'bold 32px Nunito, Arial, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`✨ ${state.secretsFound.size}/10 segredos descobertos · 24 páginas`, 540, 1480);
+      ctx.fillStyle = 'rgba(255,248,238,0.68)';
+      ctx.font = 'bold 30px Nunito, Arial, sans-serif';
+      ctx.fillText('capimimo.com.br', 540, 1760);
+
+      const a = document.createElement('a');
+      const slug = recipient.toLowerCase().replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'album';
+      a.download = `capimimo-album-${slug}.png`;
+      a.href = cv.toDataURL('image/png');
+      a.click();
+    };
+
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => finish(im);
+    im.onerror = () => finish(null);
+    im.src = photoPool[0].src;
+  }
+
   function renderIntro() {
     bottomNav.style.visibility = 'hidden';
     sumarioBtn.hidden = true;
+    secretChip.hidden = true;
     const box = el('div', 'cb-intro');
     const bg = el('img', 'cb-intro-bg');
     bg.src = asset('/assets/dioramas/varanda-twilight.webp');
@@ -698,6 +802,8 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
   function renderCover(isBack = false) {
     bottomNav.style.visibility = 'visible';
     sumarioBtn.hidden = false;
+    secretChip.hidden = false;
+    secretChip.textContent = `✨ ${state.secretsFound.size}/10`;
     prevBtn.disabled = false;
     nextBtn.disabled = isBack;
     indicator.textContent = isBack ? 'Contracapa · Fim do Álbum' : 'Capa 3D · Toque para abrir';
@@ -719,15 +825,36 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
       const title = el('h2', `cb-cover-title font-${coverFont}`, coverTitle);
       const plaque = el('span', 'cb-cover-plaque', `DESDE ${specialDate.split('-').reverse().join(' · ')}`);
       book.append(win, title, plaque);
+
+      book.addEventListener('pointermove', (e) => {
+        if (book.classList.contains('is-opening') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const r = book.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width;
+        const py = (e.clientY - r.top) / r.height;
+        book.style.setProperty('--ry', `${((px - 0.5) * 18).toFixed(2)}deg`);
+        book.style.setProperty('--rx', `${((0.5 - py) * 14).toFixed(2)}deg`);
+        book.style.setProperty('--gx', `${Math.round(px * 100)}%`);
+        book.style.setProperty('--gy', `${Math.round(py * 100)}%`);
+      });
+      book.addEventListener('pointerleave', () => {
+        book.style.setProperty('--ry', '-4deg');
+        book.style.setProperty('--rx', '0deg');
+      });
+
       book.addEventListener('click', () => {
+        if (book.dataset.opening) return;
+        book.dataset.opening = '1';
         audio.unlock();
         audio.playPage();
-        state.view = 'spread';
-        state.spreadIndex = 0;
-        state.mobileSide = 0;
-        render();
+        book.classList.add('is-opening');
+        setTimeout(() => {
+          state.view = 'spread';
+          state.spreadIndex = 0;
+          state.mobileSide = 0;
+          render();
+        }, 310);
       });
-      wrap.append(book, el('p', 'cb-cover-hint', 'Toque na capa para abrir o álbum'));
+      wrap.append(book, el('p', 'cb-cover-hint', 'Passe o dedo/mouse para girar em 3D ou toque para abrir'));
     } else {
       const seal = el('div', 'cb-exlibris-seal');
       const sealImg = el('img');
@@ -735,12 +862,18 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
       sealImg.alt = '';
       seal.append(sealImg);
       const msg = el('h2', `cb-cover-title font-${coverFont}`, 'Feito com carinho no Capimimo');
-      const backSub = el('p', 'cb-sub', `${sender} & ${recipient} · Exemplar único e digital`);
-      const viralBtn = el('a', 'cb-btn gold', `Fazer um álbum para ${sender} →`);
+      const backSub = el('p', 'cb-sub', `${sender} & ${recipient} · ✨ ${state.secretsFound.size}/10 segredos descobertos`);
+      const storyBtn = el('button', 'cb-btn', 'Baixar Lembrança para Stories');
+      storyBtn.type = 'button';
+      storyBtn.addEventListener('click', () => {
+        audio.playPop();
+        downloadAlbumStoryCard();
+      });
+      const viralBtn = el('a', 'cb-btn gold', `Criar um álbum de volta para ${sender} →`);
       viralBtn.href = `https://capimimo.com.br/?criar=1&para=${encodeURIComponent(sender)}`;
       viralBtn.target = '_blank';
       viralBtn.rel = 'noopener noreferrer';
-      book.append(el('span', 'cb-cover-kicker', 'CONTRACAPA'), seal, msg, backSub, viralBtn);
+      book.append(el('span', 'cb-cover-kicker', 'CONTRACAPA'), seal, msg, backSub, storyBtn, viralBtn);
       wrap.append(book);
     }
     stage.replaceChildren(wrap);
@@ -749,6 +882,8 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
   function renderSpread() {
     bottomNav.style.visibility = 'visible';
     sumarioBtn.hidden = false;
+    secretChip.hidden = false;
+    secretChip.textContent = `✨ ${state.secretsFound.size}/10`;
     const sp = BOOK_SPREADS[state.spreadIndex];
     const mob = isMobile();
     prevBtn.disabled = false;
@@ -862,6 +997,7 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
       env.addEventListener('click', () => {
         audio.playPop();
         state.letterOpen = !state.letterOpen;
+        if (state.letterOpen) unlockSecret('letter', right.page, 'gold');
         render();
       });
       envStage.append(capiMail, env);
@@ -898,6 +1034,16 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
           state.litConstellations.add(nextUnlit.id);
           wheel.querySelector(`[data-cid="${nextUnlit.id}"]`)?.classList.add('is-lit');
           infoPill.textContent = `${nextUnlit.name} iluminada! (${state.litConstellations.size}/3)`;
+          unlockSecret('sky', astrolabe, 'stars');
+          if (state.litConstellations.size === 3) {
+            [120, 260].forEach((delay, si) => setTimeout(() => {
+              const m = el('span', 'cb-shooting-star');
+              m.style.left = `${40 + si * 70}px`;
+              m.style.top = `${55 + si * 40}px`;
+              astrolabe.append(m);
+              setTimeout(() => m.remove(), 800);
+            }, delay));
+          }
         }
       });
       skyStage.append(astrolabe, infoPill);
@@ -982,6 +1128,7 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
         state.boothStrips++;
         snapBtn.textContent = 'Tirar novas fotos';
         renderStrips();
+        unlockSecret('booth', right.page, 'hearts');
       });
       booth.append(strips, snapBtn);
       right.inner.append(booth);
@@ -989,10 +1136,11 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
       // SPREAD 5: Lantern River & Light Table
       left = makePageShell('left', true, '09', '/assets/dioramas/lantern-river.webp');
       left.inner.append(makeHead('FESTIVAL DE LUZ', 'Mil lanternas no céu', 'Toque no rio para soltar lanternas de desejo'));
-      const sky = el('div', 'cb-lantern-sky');
-      const spawnLantern = (xPct) => {
+      const sky = el('div', 'cb-lantern-sky cb-river-stage');
+      const spawnLantern = (xPct, startBottom = null) => {
         const l = el('span', 'cb-sky-lantern');
         l.style.left = `${xPct}%`;
+        if (startBottom !== null) l.style.setProperty('--start-b', `${startBottom}%`);
         sky.append(l);
         setTimeout(() => l.remove(), 6600);
       };
@@ -1000,12 +1148,22 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
       spawnLantern(68);
       const lBtn = el('button', 'cb-btn gold', 'Acender e soltar lanterna');
       lBtn.type = 'button';
-      const triggerLantern = () => {
+      const triggerLantern = (e) => {
         audio.playSparkle();
-        spawnLantern(18 + Math.random() * 64);
+        let xPct = 18 + Math.random() * 64;
+        let bPct = null;
+        if (e && e.currentTarget === sky) {
+          const r = sky.getBoundingClientRect();
+          if (r.width && r.height) {
+            xPct = Math.max(10, Math.min(90, ((e.clientX - r.left) / r.width) * 100));
+            bPct = Math.max(6, Math.min(62, ((r.bottom - e.clientY) / r.height) * 100));
+          }
+        }
+        spawnLantern(xPct, bPct);
+        unlockSecret('lantern', left.page, 'gold');
       };
       sky.addEventListener('click', triggerLantern);
-      lBtn.addEventListener('click', triggerLantern);
+      lBtn.addEventListener('click', () => triggerLantern(null));
       left.inner.append(sky, el('div', 'cb-center-row', '').appendChild(lBtn).parentElement || lBtn);
 
       right = makePageShell('right', false, '10');
@@ -1066,6 +1224,7 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
         audio.playMusicBox();
         state.musicBoxPlaying = true;
         mb.classList.add('is-playing');
+        unlockSecret('musicbox', right.page, 'stars');
         setTimeout(() => {
           state.musicBoxPlaying = false;
           mb.classList.remove('is-playing');
@@ -1091,6 +1250,7 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
           state.openedEnvText = `${item.title}: "${item.body}"`;
           envRead.textContent = state.openedEnvText;
           if (envSub) envSub.textContent = `Cartinhas preparadas (${state.openedEnvelopes.size}/6 abertas)`;
+          unlockSecret('openwhen', left.page, 'hearts');
         });
         envGrid.append(b);
       });
@@ -1168,7 +1328,9 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
             ctx.beginPath();
             ctx.arc(x, y, 22, 0, Math.PI * 2);
             ctx.fill();
+            const firstCell = !state.scratchedCells.has(pIdx);
             state.scratchedCells.add(pIdx);
+            if (firstCell) unlockSecret('scratch', left.page, 'confetti');
           };
           cv.addEventListener('pointerdown', (e) => { e.stopPropagation(); audio.playPop(); scratching = true; scratchAt(e.clientX, e.clientY); });
           cv.addEventListener('pointermove', (e) => { if (scratching) { e.stopPropagation(); scratchAt(e.clientX, e.clientY); } });
@@ -1186,6 +1348,7 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
           state.scratchedCells.add(i);
           cv.getContext('2d')?.clearRect(0, 0, cv.width, cv.height);
         });
+        unlockSecret('scratch', left.page, 'confetti');
       });
       left.inner.append(sGrid, scratchAll);
 
@@ -1270,6 +1433,7 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
         state.arcadeTime = 10;
         startArcBtn.disabled = true;
         startArcBtn.textContent = 'Toque nos ♥ que aparecem!';
+        unlockSecret('arcade', right.page, 'gold');
         const spawnTarget = () => {
           arena.replaceChildren();
           const t = el('button', 'cb-arcade-target', '♥');
@@ -1280,6 +1444,7 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
             audio.playPop();
             state.arcadeScore += 2;
             scoreBadge.textContent = `Tíquetes: ${state.arcadeScore} · Tempo: ${state.arcadeTime}s`;
+            unlockSecret('arcade', arena, 'gold');
             paintVouchers();
             spawnTarget();
           });
@@ -1344,6 +1509,7 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
         audio.playSuccess();
         state.capsuleSaved = true;
         capBtn.textContent = '✓ Cápsula selada sob o carvalho';
+        unlockSecret('capsule', right.page, 'stars');
       });
       cap.append(capBtn);
       right.inner.append(cap);
@@ -1443,7 +1609,13 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
       right = makePageShell('right', true, '24', '/assets/dioramas/oak-sunset.webp');
       right.inner.append(makeHead('CAPÍTULO FINAL', 'Cadeado Eterno', 'Feche o cadeado para selar este álbum'));
       const lockBox = el('div', `cb-padlock-stage${state.padlockLocked ? ' is-locked' : ''}`);
-      const icon = el('div', 'cb-padlock-icon', state.padlockLocked ? '🔒' : '🔓');
+      const icon = el('div', 'cb-padlock-icon');
+      const lockRing = el('span', 'cb-lock-ring');
+      const lockSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      lockSvg.setAttribute('viewBox', '0 0 88 96');
+      lockSvg.classList.add('cb-padlock-svg');
+      lockSvg.innerHTML = `<defs><linearGradient id="cbBrass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffe7a3"/><stop offset="50%" stop-color="#e5a32a"/><stop offset="100%" stop-color="#9b6412"/></linearGradient></defs><path class="cb-shackle" d="M26 42 V27 A18 18 0 0 1 62 27 V42" fill="none" stroke="url(#cbBrass)" stroke-width="8" stroke-linecap="round"/><rect x="16" y="40" width="56" height="46" rx="12" fill="url(#cbBrass)" stroke="#fff2c2" stroke-width="2"/><circle cx="44" cy="59" r="5.5" fill="#2b170b"/><path d="M41.5 62 L46.5 62 L48 73 L40 73 Z" fill="#2b170b"/>`;
+      icon.append(lockRing, lockSvg);
       const lockTxt = el('p', 'cb-sub', state.padlockLocked ? mode.lockText : 'Toque abaixo para trancar o cadeado e guardar a chave');
       const lockBtn = el('button', 'cb-btn gold', state.padlockLocked ? 'Cadeado fechado ♥' : 'Fechar cadeado e selar');
       lockBtn.type = 'button';
@@ -1451,9 +1623,9 @@ export function mountCapimimoBook(container, rawData = {}, options = {}) {
         audio.playSuccess();
         state.padlockLocked = true;
         lockBox.classList.add('is-locked');
-        icon.textContent = '🔒';
         lockTxt.textContent = mode.lockText;
         lockBtn.textContent = 'Cadeado fechado ♥';
+        unlockSecret('padlock', right.page, 'hearts');
       });
       lockBox.append(icon, el('strong', '', `${sender} & ${recipient}`), lockTxt, lockBtn);
       right.inner.append(lockBox);

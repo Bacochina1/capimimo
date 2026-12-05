@@ -58,10 +58,10 @@ export function mountCapimimoRetrospectiva(container, rawData = {}, options = {}
   const modeKey = BOOK_MODES[rawData.mode] ? rawData.mode : (BOOK_MODES[rawData.relationship] ? rawData.relationship : 'casal');
   const mode = BOOK_MODES[modeKey];
   const retroMeta = MODE_RETRO[modeKey];
-  const sender = (rawData.sender || 'Edu').trim() || 'Edu';
-  const recipient = (rawData.recipient || 'Ana').trim() || 'Ana';
-  const specialDate = rawData.specialDate || '2024-02-12';
-  const city = (rawData.city || 'São Paulo, Brasil').trim();
+  const sender = (rawData.sender || 'Caio').trim() || 'Caio';
+  const recipient = (rawData.recipient || 'Bia').trim() || 'Bia';
+  const specialDate = rawData.specialDate || '2023-06-14';
+  const city = (rawData.city || 'Florianópolis, Brasil').trim();
   const letterText = (rawData.letter || rawData.message || `Cada momento com você merece ser lembrado com carinho, ${recipient}.`).trim();
   const assetBase = options.assetBase || '';
   const embedded = rawData.embeddedAssets || {};

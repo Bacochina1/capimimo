@@ -68,6 +68,11 @@
             <button type="button" class="cm-mode-pill" role="tab" aria-selected="false" data-hero-mode="retrospectiva">Retrospectiva</button>
           </div>
 
+          <div class="cm-live-names" aria-label="Prévia rápida na capa">
+            <input id="hero-name-from" maxlength="32" placeholder="Seu nome (ex: Caio)" aria-label="Seu nome na capa">
+            <input id="hero-name-to" maxlength="32" placeholder="Quem recebe (ex: Bia)" aria-label="Nome de quem recebe">
+          </div>
+
           <div class="cm-hero-actions">
             <button type="button" class="cm-btn primary" id="hero-create-btn">Criar meu álbum →</button>
             <button type="button" class="cm-btn" id="hero-demo-btn">Folhear exemplo ao vivo</button>
@@ -99,6 +104,37 @@
       </div>
     </section>
 
+    <section class="cm-section" id="diferenciais">
+      <div class="cm-container">
+        <div class="cm-section-head">
+          <h2>Por que o Capimimo emociona mais.</h2>
+          <p>Ilustrações autorais de capivaras, páginas vivas para interagir em tempo real e entrega completa sem assinatura.</p>
+        </div>
+        <div class="cm-proof-grid">
+          <article class="cm-proof-card">
+            <span class="cm-proof-icon" aria-hidden="true">🎨</span>
+            <h3>Cenários em aquarela autoral</h3>
+            <p>8 cenários ilustrados próprios do Capimimo em vez de blocos genéricos ou ícones soltos.</p>
+          </article>
+          <article class="cm-proof-card">
+            <span class="cm-proof-icon" aria-hidden="true">🎙️</span>
+            <h3>Sua voz gravada e trilha sonora</h3>
+            <p>Grave áudio de até 90 segundos pelo navegador, envie MP3 ou ative a caixinha de música sintetizada.</p>
+          </article>
+          <article class="cm-proof-card">
+            <span class="cm-proof-icon" aria-hidden="true">📖</span>
+            <h3>Casal, Família, Amizade e Retro</h3>
+            <p>Textos, perguntas do quiz, motivos, vales e contrato adaptados para cada tipo de relação.</p>
+          </article>
+          <article class="cm-proof-card">
+            <span class="cm-proof-icon" aria-hidden="true">🔗</span>
+            <h3>Link, QR Code e cópia offline</h3>
+            <p>Ativo por 12 meses para editar quando quiser e baixar um arquivo HTML independente para guardar.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <section class="cm-section" id="como-funciona">
       <div class="cm-container">
         <div class="cm-section-head">
@@ -126,6 +162,15 @@
             <h3>Veja grátis e entregue</h3>
             <p>Folheie a prévia inteira antes de pagar. Depois, compartilhe o link, QR Code ou cópia offline.</p>
           </article>
+        </div>
+        <div class="cm-occasions-strip" aria-label="Atalhos por ocasião">
+          <span>Ideal para:</span>
+          <button type="button" class="cm-chip" data-open-builder="album-casal">Aniversário de Namoro</button>
+          <button type="button" class="cm-chip" data-open-builder="album-familia">Dia das Mães / Pais</button>
+          <button type="button" class="cm-chip" data-open-builder="album-casal">Casamento</button>
+          <button type="button" class="cm-chip" data-open-builder="album-amizade">Melhor Amigo(a)</button>
+          <button type="button" class="cm-chip" data-open-builder="retrospectiva">Aniversário</button>
+          <button type="button" class="cm-chip" data-open-builder="album-familia">Homenagem de Família</button>
         </div>
       </div>
     </section>
@@ -174,6 +219,11 @@
       </div>
     </section>
   </main>
+
+  <aside class="cm-sticky-cta" id="sticky-cta" hidden aria-label="Atalho para criar presente">
+    <span>Monte grátis em 2 min · Pague só no final</span>
+    <button type="button" class="cm-btn primary small" id="sticky-cta-btn">Criar meu presente →</button>
+  </aside>
 
   <footer class="cm-footer">
     <div class="cm-container">

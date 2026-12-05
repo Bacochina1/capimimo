@@ -22,7 +22,7 @@ const HERO_MODES = {
     lead: 'Um álbum ilustrado com 24 páginas animadas para o casal: mapa do céu, cabine de fotos, raspadinha dourada, carta lacrada, mini-games e contrato assinável.',
     cta: 'Criar Álbum de Casal →',
     demoCta: 'Folhear Álbum de Casal ao vivo',
-    sampleTitle: 'Edu & Ana',
+    sampleTitle: 'Caio & Bia',
     samplePhoto: '/assets/photo-young-couple-park.webp',
     sampleSub: '24 páginas animadas · R$ 27,90'
   },
@@ -34,7 +34,7 @@ const HERO_MODES = {
     lead: 'Reúna pais, avós, filhos e histórias de mesa cheia em um álbum interativo de 24 páginas com pote da gratidão, caixinha de música e cápsula do tempo.',
     cta: 'Criar Álbum de Família →',
     demoCta: 'Folhear Álbum de Família ao vivo',
-    sampleTitle: 'Família Silva',
+    sampleTitle: 'Família Almeida',
     samplePhoto: '/assets/photo-family.webp',
     sampleSub: '24 páginas animadas · R$ 27,90'
   },
@@ -46,7 +46,7 @@ const HERO_MODES = {
     lead: 'Transforme fotos tremidas, piadas internas e viagens com seu melhor amigo ou grupo em um álbum animado cheio de desafios, vales e pacto oficial.',
     cta: 'Criar Álbum de Amizade →',
     demoCta: 'Folhear Álbum de Amizade ao vivo',
-    sampleTitle: 'Melhores Amigos',
+    sampleTitle: 'Léo & Pri',
     samplePhoto: '/assets/photo-friends.webp',
     sampleSub: '24 páginas animadas · R$ 27,90'
   },
@@ -77,8 +77,8 @@ function defaultState() {
     sender: '',
     recipient: '',
     coverTitle: '',
-    specialDate: '2024-02-12',
-    city: 'São Paulo, Brasil',
+    specialDate: '2023-06-14',
+    city: 'Florianópolis, Brasil',
     coverTheme: 'cereja',
     coverFrame: 'arch',
     coverFont: 'serif',
@@ -143,8 +143,25 @@ function preserveUtmAnchors() {
   });
 }
 
+function getHeroNames() {
+  const from = (document.getElementById('hero-name-from')?.value || '').trim();
+  const to = (document.getElementById('hero-name-to')?.value || '').trim();
+  return { from, to };
+}
+
+function updateStickyCta() {
+  const stickyBar = document.getElementById('sticky-cta');
+  if (!stickyBar) return;
+  const modalOpen = Boolean(document.querySelector('.cm-builder-modal, .cm-demo-modal'));
+  stickyBar.hidden = modalOpen || window.scrollY <= 520;
+  document.body.classList.toggle('cm-has-sticky-cta', !stickyBar.hidden);
+}
+
 function renderHeroShowcase() {
   const info = HERO_MODES[activeHeroMode];
+  const { from, to } = getHeroNames();
+  const displayTitle = from && to ? `${from} & ${to}` : to ? `Para ${to}` : from ? `De ${from}` : info.sampleTitle;
+
   document.getElementById('hero-lead').textContent = info.lead;
   document.getElementById('hero-create-btn').textContent = info.cta;
   document.getElementById('hero-demo-btn').textContent = info.demoCta;
@@ -155,19 +172,29 @@ function renderHeroShowcase() {
     btn.setAttribute('aria-selected', String(on));
   });
 
+  const demoCustom = (from || to) ? {
+    mode: info.mode,
+    relationship: info.mode,
+    sender: from || (info.mode === 'casal' ? 'Caio' : info.mode === 'familia' ? 'Matheus' : 'Léo'),
+    recipient: to || (info.mode === 'casal' ? 'Bia' : info.mode === 'familia' ? 'Família Almeida' : 'Pri'),
+    specialDate: state.specialDate || '2023-06-14',
+    city: state.city || 'Florianópolis, Brasil',
+    coverTitle: displayTitle
+  } : null;
+
   const box = document.getElementById('hero-showcase');
   box.replaceChildren();
   if (activeHeroMode === 'retrospectiva') {
     const phone = document.createElement('div');
     phone.className = 'cm-hero-phone-mockup';
-    phone.innerHTML = `<span class="cb-cover-kicker">RETROSPECTIVA · CAPIMIMO</span><img src="${info.samplePhoto}" alt="Exemplo ilustrativo de Retrospectiva"><div><h3 style="margin:0;font-family:var(--cm-serif)">${info.sampleTitle}</h3><p style="margin:4px 0 0;font-size:12.5px;opacity:.8">Toque para assistir as 14 telas</p></div>`;
-    phone.addEventListener('click', () => openLiveDemo('retrospectiva', info.mode));
+    phone.innerHTML = `<span class="cb-cover-kicker">RETROSPECTIVA · CAPIMIMO</span><img src="${info.samplePhoto}" alt="Exemplo ilustrativo de Retrospectiva"><div><h3 style="margin:0;font-family:var(--cm-serif)">${escapeHtml(displayTitle)}</h3><p style="margin:4px 0 0;font-size:12.5px;opacity:.8">Toque para assistir as 14 telas</p></div>`;
+    phone.addEventListener('click', () => openLiveDemo('retrospectiva', info.mode, 1, demoCustom));
     box.append(phone);
   } else {
     const book = document.createElement('div');
     book.className = 'cm-hero-book-mockup';
-    book.innerHTML = `<span class="cb-cover-kicker">${BOOK_MODES[info.mode].kicker}</span><div class="cm-mockup-win"><img src="${info.samplePhoto}" alt="Exemplo ilustrativo de ${BOOK_MODES[info.mode].label}"></div><h3>${info.sampleTitle}</h3><span style="font-size:11px;font-weight:800;color:#f3c46b">TOQUE PARA FOLHEAR</span>`;
-    book.addEventListener('click', () => openLiveDemo('album', info.mode));
+    book.innerHTML = `<span class="cb-cover-kicker">${BOOK_MODES[info.mode].kicker}</span><div class="cm-mockup-win"><img src="${info.samplePhoto}" alt="Exemplo ilustrativo de ${BOOK_MODES[info.mode].label}"></div><h3>${escapeHtml(displayTitle)}</h3><span style="font-size:11px;font-weight:800;color:#f3c46b">TOQUE PARA FOLHEAR</span>`;
+    book.addEventListener('click', () => openLiveDemo('album', info.mode, 1, demoCustom));
     box.append(book);
   }
   const sub = document.createElement('p');
@@ -233,15 +260,16 @@ function openLiveDemo(kind, modeKey = 'casal', startSpread = 1, customData = nul
   modal.setAttribute('aria-label', 'Prévia interativa do presente');
   document.body.append(modal);
   document.body.style.overflow = 'hidden';
+  updateStickyCta();
 
   const payload = customData || {
     mode: modeKey,
     relationship: modeKey,
-    sender: modeKey === 'casal' ? 'Edu' : modeKey === 'familia' ? 'Matheus' : 'Lia',
-    recipient: modeKey === 'casal' ? 'Ana' : modeKey === 'familia' ? 'Família' : 'Rafa',
-    specialDate: '2024-02-12',
-    city: 'São Paulo, Brasil',
-    coverTitle: modeKey === 'casal' ? 'Edu & Ana' : modeKey === 'familia' ? 'Nossa Família' : 'Lia & Rafa'
+    sender: modeKey === 'casal' ? 'Caio' : modeKey === 'familia' ? 'Matheus' : 'Léo',
+    recipient: modeKey === 'casal' ? 'Bia' : modeKey === 'familia' ? 'Família Almeida' : 'Pri',
+    specialDate: modeKey === 'casal' ? '2023-06-14' : modeKey === 'familia' ? '1998-05-10' : '2019-03-22',
+    city: modeKey === 'casal' ? 'Florianópolis, Brasil' : modeKey === 'familia' ? 'Curitiba, Brasil' : 'Belo Horizonte, Brasil',
+    coverTitle: modeKey === 'casal' ? 'Caio & Bia' : modeKey === 'familia' ? 'Família Almeida' : 'Léo & Pri'
   };
 
   let instance = null;
@@ -249,6 +277,7 @@ function openLiveDemo(kind, modeKey = 'casal', startSpread = 1, customData = nul
     instance?.destroy?.();
     modal.remove();
     document.body.style.overflow = '';
+    updateStickyCta();
   };
 
   if (kind === 'retrospectiva') {
@@ -351,6 +380,10 @@ function openBuilder(modeChoice = null, planId = null, startStep = 1) {
     state.format = info.format;
     state.checkoutPlan = planId || info.planId;
     state.checkoutFormat = info.format;
+    const { from, to } = getHeroNames();
+    if (from) state.sender = from;
+    if (to) state.recipient = to;
+    if (from && to) state.coverTitle = `${from} & ${to}`;
   } else if (planId) {
     state.checkoutPlan = planId;
   }
@@ -364,6 +397,7 @@ function openBuilder(modeChoice = null, planId = null, startStep = 1) {
   builderModal.setAttribute('aria-label', 'Guia de criação Capimimo');
   document.body.append(builderModal);
   document.body.style.overflow = 'hidden';
+  updateStickyCta();
   renderBuilder();
 }
 
@@ -371,6 +405,7 @@ function closeBuilder() {
   builderModal?.remove();
   builderModal = null;
   document.body.style.overflow = '';
+  updateStickyCta();
 }
 
 function renderBuilder() {
@@ -460,9 +495,9 @@ function renderBuilder() {
     navFoot();
   } else if (builderStep === 2) {
     card.innerHTML = `<h2>2. Quem envia e quem recebe?</h2>
-      <label class="cm-field">Seu nome <input id="b-sender" maxlength="50" placeholder="Ex.: Edu" value="${escapeAttr(state.sender)}"></label>
-      <label class="cm-field">Nome de quem vai receber <input id="b-recipient" maxlength="50" placeholder="Ex.: Ana" value="${escapeAttr(state.recipient)}"></label>
-      <label class="cm-field">Título na capa (opcional) <input id="b-title" maxlength="60" placeholder="Ex.: Edu & Ana" value="${escapeAttr(state.coverTitle)}"></label>`;
+      <label class="cm-field">Seu nome <input id="b-sender" maxlength="50" placeholder="Ex.: Caio" value="${escapeAttr(state.sender)}"></label>
+      <label class="cm-field">Nome de quem vai receber <input id="b-recipient" maxlength="50" placeholder="Ex.: Bia" value="${escapeAttr(state.recipient)}"></label>
+      <label class="cm-field">Título na capa (opcional) <input id="b-title" maxlength="60" placeholder="Ex.: Nosso Livro de Nós Dois" value="${escapeAttr(state.coverTitle)}"></label>`;
     navFoot('Continuar →', () => {
       state.sender = card.querySelector('#b-sender').value.trim();
       state.recipient = card.querySelector('#b-recipient').value.trim();
@@ -474,7 +509,7 @@ function renderBuilder() {
     const moon = computeMoonPhase(state.specialDate);
     card.innerHTML = `<h2>3. Uma data e um lugar especial</h2>
       <label class="cm-field">Data marcante <input id="b-date" type="date" value="${escapeAttr(state.specialDate)}"></label>
-      <label class="cm-field">Cidade (para o mapa do céu) <input id="b-city" maxlength="80" placeholder="Ex.: São Paulo, Brasil" value="${escapeAttr(state.city)}"></label>
+      <label class="cm-field">Cidade (para o mapa do céu) <input id="b-city" maxlength="80" placeholder="Ex.: Florianópolis, Brasil" value="${escapeAttr(state.city)}"></label>
       <p id="b-moon-preview" style="margin:0;padding:10px 14px;border-radius:12px;background:#f6efe6;font-weight:800;font-size:13.5px">🌙 ${moon.name} · ${moon.illumination}% iluminada nessa data</p>`;
     card.querySelector('#b-date').addEventListener('change', (e) => {
       state.specialDate = e.target.value || state.specialDate;
@@ -735,10 +770,25 @@ document.querySelectorAll('[data-hero-mode]').forEach((btn) => {
   });
 });
 
+document.getElementById('hero-name-from')?.addEventListener('input', renderHeroShowcase);
+document.getElementById('hero-name-to')?.addEventListener('input', renderHeroShowcase);
+window.addEventListener('scroll', updateStickyCta, { passive: true });
+document.getElementById('sticky-cta-btn')?.addEventListener('click', () => openBuilder(activeHeroMode));
+
 document.getElementById('hero-create-btn').addEventListener('click', () => openBuilder(activeHeroMode));
 document.getElementById('hero-demo-btn').addEventListener('click', () => {
   const info = HERO_MODES[activeHeroMode];
-  openLiveDemo(activeHeroMode === 'retrospectiva' ? 'retrospectiva' : 'album', info.mode);
+  const { from, to } = getHeroNames();
+  const custom = (from || to) ? {
+    mode: info.mode,
+    relationship: info.mode,
+    sender: from || (info.mode === 'casal' ? 'Caio' : info.mode === 'familia' ? 'Matheus' : 'Léo'),
+    recipient: to || (info.mode === 'casal' ? 'Bia' : info.mode === 'familia' ? 'Família Almeida' : 'Pri'),
+    specialDate: state.specialDate || '2023-06-14',
+    city: state.city || 'Florianópolis, Brasil',
+    coverTitle: from && to ? `${from} & ${to}` : to ? `Para ${to}` : info.sampleTitle
+  } : null;
+  openLiveDemo(activeHeroMode === 'retrospectiva' ? 'retrospectiva' : 'album', info.mode, 1, custom);
 });
 
 document.querySelectorAll('[data-open-builder]').forEach((btn) => {
