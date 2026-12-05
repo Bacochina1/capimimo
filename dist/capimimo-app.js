@@ -371,7 +371,8 @@ function openOrderModal(planId, message = '') {
 }
 
 // Conversational Guided Builder (7 fast steps)
-function openBuilder(modeChoice = null, planId = null, startStep = 1) {
+function openBuilder(modeChoice = null, planId = null, startStep = null) {
+  let targetStep = Number.isInteger(startStep) ? startStep : 1;
   if (modeChoice && HERO_MODES[modeChoice]) {
     const info = HERO_MODES[modeChoice];
     state.productMode = info.productMode;
@@ -384,13 +385,16 @@ function openBuilder(modeChoice = null, planId = null, startStep = 1) {
     if (from) state.sender = from;
     if (to) state.recipient = to;
     if (from && to) state.coverTitle = `${from} & ${to}`;
+    if (!Number.isInteger(startStep)) {
+      targetStep = (from && to) ? 3 : 2;
+    }
   } else if (planId) {
     state.checkoutPlan = planId;
   }
   saveDraft();
 
   if (builderModal) builderModal.remove();
-  builderStep = startStep;
+  builderStep = Math.max(1, Math.min(7, targetStep));
   builderModal = document.createElement('div');
   builderModal.className = 'cm-builder-modal';
   builderModal.setAttribute('role', 'dialog');
@@ -420,15 +424,18 @@ function renderBuilder() {
     'Seu presente está montado! Veja a prévia inteira e gere o link para entregar.'
   ];
 
-  const phase = builderStep <= 3 ? 1 : builderStep <= 6 ? 2 : 3;
+  const stepperPills = [
+    { step: 1, label: '1. Formato', active: builderStep === 1, done: builderStep > 1 },
+    { step: 2, label: '2. História', active: builderStep === 2 || builderStep === 3, done: builderStep > 3 },
+    { step: 4, label: '3. Fotos e capa', active: builderStep >= 4 && builderStep <= 6, done: builderStep === 7 },
+    { step: 7, label: '4. Entregar', active: builderStep === 7, done: false }
+  ];
 
   builderModal.innerHTML = `
     <header class="cm-builder-top">
       <button type="button" class="cm-btn small" id="b-close">← Sair</button>
-      <div class="cm-progress-phases">
-        <span class="cm-phase-pill ${phase === 1 ? 'is-active' : phase > 1 ? 'is-done' : ''}">1. A história</span>
-        <span class="cm-phase-pill ${phase === 2 ? 'is-active' : phase > 2 ? 'is-done' : ''}">2. Fotos, capa e som</span>
-        <span class="cm-phase-pill ${phase === 3 ? 'is-active' : ''}">3. Conferir e entregar</span>
+      <div class="cm-progress-phases" role="navigation" aria-label="Etapas de criação">
+        ${stepperPills.map((p) => `<button type="button" class="cm-phase-pill ${p.active ? 'is-active' : p.done ? 'is-done' : ''}" data-jump-step="${p.step}">${p.label}</button>`).join('')}
       </div>
       <button type="button" class="cm-btn small" id="b-quick-preview">Ver prévia</button>
     </header>
@@ -441,8 +448,35 @@ function renderBuilder() {
     </div>
   `;
 
+  const syncVisibleStepInputs = () => {
+    const sEl = builderModal.querySelector('#b-sender');
+    const rEl = builderModal.querySelector('#b-recipient');
+    const tEl = builderModal.querySelector('#b-title');
+    if (sEl) state.sender = sEl.value.trim();
+    if (rEl) state.recipient = rEl.value.trim();
+    if (tEl) state.coverTitle = tEl.value.trim();
+    const dEl = builderModal.querySelector('#b-date');
+    const cEl = builderModal.querySelector('#b-city');
+    if (dEl?.value) state.specialDate = dEl.value;
+    if (cEl?.value.trim()) state.city = cEl.value.trim();
+    const lEl = builderModal.querySelector('#b-letter');
+    if (lEl) {
+      state.letter = lEl.value;
+      state.message = lEl.value;
+    }
+    saveDraft();
+  };
+
   builderModal.querySelector('#b-close').addEventListener('click', closeBuilder);
+  builderModal.querySelectorAll('[data-jump-step]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      syncVisibleStepInputs();
+      builderStep = Number(btn.dataset.jumpStep);
+      renderBuilder();
+    });
+  });
   builderModal.querySelector('#b-quick-preview').addEventListener('click', () => {
+    syncVisibleStepInputs();
     const isRetro = state.format === 'stories' || state.productMode === 'retrospectiva';
     openLiveDemo(isRetro ? 'retrospectiva' : 'album', state.mode, 1, {
       ...state,
@@ -522,9 +556,13 @@ function renderBuilder() {
       return true;
     });
   } else if (builderStep === 4) {
-    card.innerHTML = `<h2>4. Suas fotos favoritas</h2>
-      <p style="margin:0;color:var(--cm-muted);font-size:14px">Envie de 1 a 16 fotos. Todas são otimizadas automaticamente para abrir rápido no celular.</p>
-      <label class="cm-btn" style="align-self:flex-start"><input id="b-photo-input" type="file" accept="image/*" multiple hidden> Escolher fotos do aparelho</label>
+    card.innerHTML = `<h2>4. Suas fotos favoritas (${state.photos.length}/16)</h2>
+      <p style="margin:0;color:var(--cm-muted);font-size:14px">Envie de 1 a 16 fotos otimizadas no celular. Pode avançar sem fotos se quiser testar com nossas fotos de exemplo.</p>
+      <label class="cm-dropzone" id="b-dropzone">
+        <input id="b-photo-input" type="file" accept="image/*" multiple hidden>
+        <strong>Arraste suas fotos aqui ou toque para escolher</strong>
+        <span>Até 16 fotos (JPG, PNG, WebP) · legenda opcional em cada foto</span>
+      </label>
       <p id="b-photo-status" role="status" style="margin:0;font-size:13px;font-weight:700;color:var(--cm-muted)"></p>
       <div class="cm-photo-thumbs" id="b-thumbs"></div>`;
     const renderThumbs = () => {
@@ -533,14 +571,30 @@ function renderBuilder() {
       state.photos.forEach((p, idx) => {
         const d = document.createElement('div');
         d.className = 'cm-photo-thumb';
-        d.innerHTML = `<img src="${p.src}" alt="Foto ${idx + 1}"><button type="button" aria-label="Remover foto">×</button>`;
-        d.querySelector('button').addEventListener('click', () => { state.photos.splice(idx, 1); saveDraft(); renderThumbs(); });
+        const imgWrap = document.createElement('div');
+        imgWrap.className = 'cm-thumb-img-wrap';
+        imgWrap.innerHTML = `<img src="${p.src}" alt="Foto ${idx + 1}"><button type="button" aria-label="Remover foto">×</button>`;
+        imgWrap.querySelector('button').addEventListener('click', () => {
+          state.photos.splice(idx, 1);
+          saveDraft();
+          card.querySelector('h2').textContent = `4. Suas fotos favoritas (${state.photos.length}/16)`;
+          renderThumbs();
+        });
+        const cap = document.createElement('input');
+        cap.className = 'cm-thumb-caption';
+        cap.maxLength = 60;
+        cap.placeholder = 'Legenda (opcional)';
+        cap.value = p.caption || '';
+        cap.addEventListener('input', (ev) => {
+          state.photos[idx].caption = ev.target.value;
+          saveDraft();
+        });
+        d.append(imgWrap, cap);
         wrap.append(d);
       });
     };
-    renderThumbs();
-    card.querySelector('#b-photo-input').addEventListener('change', async (e) => {
-      const files = [...(e.target.files || [])].slice(0, 16 - state.photos.length);
+    const handleFiles = async (fileList) => {
+      const files = [...(fileList || [])].filter((f) => f.type?.startsWith('image/')).slice(0, 16 - state.photos.length);
       if (!files.length) return;
       const st = card.querySelector('#b-photo-status');
       st.textContent = `Otimizando ${files.length} foto(s)…`;
@@ -551,9 +605,22 @@ function renderBuilder() {
         } catch {}
       }
       saveDraft();
+      card.querySelector('h2').textContent = `4. Suas fotos favoritas (${state.photos.length}/16)`;
       renderThumbs();
       st.textContent = `${state.photos.length} foto(s) pronta(s) no álbum.`;
+    };
+    renderThumbs();
+    card.querySelector('#b-photo-input').addEventListener('change', async (e) => {
+      await handleFiles(e.target.files);
       e.target.value = '';
+    });
+    const dz = card.querySelector('#b-dropzone');
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('is-over'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('is-over'));
+    dz.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      dz.classList.remove('is-over');
+      await handleFiles(e.dataTransfer?.files);
     });
     navFoot();
   } else if (builderStep === 5) {
@@ -594,18 +661,25 @@ function renderBuilder() {
       box.style.background = th.bg;
       box.style.borderColor = th.accent;
       box.style.color = th.ink;
-      box.querySelector('h3').style.color = th.ink;
+      const h3 = box.querySelector('h3');
+      h3.style.color = th.ink;
+      h3.style.fontFamily = state.coverFont === 'bold' ? 'var(--cm-sans)' : 'var(--cm-serif)';
+      h3.style.fontStyle = state.coverFont === 'italic' ? 'italic' : 'normal';
+      h3.style.fontWeight = state.coverFont === 'bold' ? '900' : state.coverFont === 'italic' ? '600' : '700';
       const win = box.querySelector('.cm-mockup-win');
       win.style.borderRadius = state.coverFrame === 'oval' ? '50%' : state.coverFrame === 'frame' ? '14px' : state.coverFrame === 'diamond' ? '26px' : '999px 999px 14px 14px';
     };
+    refreshCover();
     card.querySelector('#b-theme').addEventListener('change', (e) => { state.coverTheme = e.target.value; saveDraft(); refreshCover(); });
     card.querySelector('#b-frame').addEventListener('change', (e) => { state.coverFrame = e.target.value; saveDraft(); refreshCover(); });
-    card.querySelector('#b-font').addEventListener('change', (e) => { state.coverFont = e.target.value; saveDraft(); });
+    card.querySelector('#b-font').addEventListener('change', (e) => { state.coverFont = e.target.value; saveDraft(); refreshCover(); });
     card.querySelector('#b-shuffle').addEventListener('click', () => {
       state.coverTheme = COVER_THEMES[Math.floor(Math.random() * COVER_THEMES.length)].id;
       state.coverFrame = COVER_FRAMES[Math.floor(Math.random() * COVER_FRAMES.length)].id;
+      state.coverFont = COVER_FONTS[Math.floor(Math.random() * COVER_FONTS.length)].id;
       card.querySelector('#b-theme').value = state.coverTheme;
       card.querySelector('#b-frame').value = state.coverFrame;
+      card.querySelector('#b-font').value = state.coverFont;
       saveDraft();
       refreshCover();
     });
@@ -695,14 +769,66 @@ function renderBuilder() {
     navFoot('Conferir e entregar →');
   } else {
     const isRetro = state.format === 'stories' || state.productMode === 'retrospectiva';
-    const selectedPlan = plans.find((p) => p.id === state.checkoutPlan) || plans[isRetro ? 0 : 1];
+    const eligiblePlans = isRetro ? plans : plans.filter((p) => p.id !== 'mimo');
+    let selectedPlan = eligiblePlans.find((p) => p.id === state.checkoutPlan) || eligiblePlans[isRetro ? 0 : 0];
+    state.checkoutPlan = selectedPlan.id;
+
+    const th = COVER_THEMES.find((t) => t.id === state.coverTheme) || COVER_THEMES[0];
+    const previewPhoto = state.photos[0]?.src || HERO_MODES[state.productMode].samplePhoto;
+    const displayTitle = state.coverTitle || (state.sender && state.recipient ? `${state.sender} & ${state.recipient}` : state.recipient ? `Para ${state.recipient}` : HERO_MODES[state.productMode].sampleTitle);
+    const frameRadius = state.coverFrame === 'oval' ? '50%' : state.coverFrame === 'frame' ? '14px' : state.coverFrame === 'diamond' ? '26px' : '999px 999px 14px 14px';
+    const fontStyle = state.coverFont === 'bold'
+      ? 'font-family:var(--cm-sans);font-weight:900;font-style:normal'
+      : state.coverFont === 'italic'
+        ? 'font-family:var(--cm-serif);font-style:italic;font-weight:600'
+        : 'font-family:var(--cm-serif);font-weight:700;font-style:normal';
+
     card.innerHTML = `<h2>7. Conferir e entregar</h2>
-      <p style="margin:0;color:var(--cm-muted)"><strong>${escapeHtml(state.coverTitle || `${state.sender || 'Você'} & ${state.recipient || 'Alguém'}`)}</strong> · ${BOOK_MODES[state.mode].label} · ${state.photos.length ? `${state.photos.length} foto(s)` : 'Fotos de exemplo'}</p>
-      <div style="display:flex;flex-wrap:wrap;gap:10px">
-        <button type="button" class="cm-btn cobalt" id="b-full-preview">${isRetro ? '▶ Assistir Retrospectiva inteira' : '📖 Folhear Álbum inteiro'}</button>
-        <button type="button" class="cm-btn primary" id="b-checkout-btn">Pagar e liberar (${selectedPlan.name} · R$ ${selectedPlan.price})</button>
+      <div class="cm-checkout-grid">
+        <div class="cm-checkout-preview">
+          <div class="cm-hero-book-mockup" id="s7-live-cover" style="background:${th.bg};border-color:${th.accent};color:${th.ink};width:100%;max-width:236px;margin:0 auto">
+            <span class="cb-cover-kicker" style="color:${th.accent}">${isRetro ? 'RETROSPECTIVA' : BOOK_MODES[state.mode].coverSubtitle}</span>
+            <div class="cm-mockup-win" style="border-color:${th.accent};border-radius:${frameRadius}"><img src="${previewPhoto}" alt=""></div>
+            <h3 style="color:${th.ink};${fontStyle}">${escapeHtml(displayTitle)}</h3>
+          </div>
+          <p style="margin:0;font-size:13px;color:var(--cm-muted);font-weight:700;text-align:center">${BOOK_MODES[state.mode].label} · ${state.photos.length ? `${state.photos.length} foto(s)` : 'Fotos de exemplo'}</p>
+          <button type="button" class="cm-btn cobalt" id="b-full-preview" style="width:100%">${isRetro ? '▶ Assistir Retrospectiva inteira' : '📖 Folhear Álbum inteiro'}</button>
+        </div>
+
+        <div class="cm-checkout-panel">
+          <div class="cm-plan-switch" role="radiogroup" aria-label="Escolha o plano para liberar">
+            ${eligiblePlans.map((p) => {
+              const note = p.id === 'celebrar' ? 'Álbum + Retro + RSVP' : p.id === 'historia' ? 'Recomendado · Álbum completo' : 'Retrospectiva 14 telas';
+              return `<button type="button" class="cm-plan-pill ${p.id === selectedPlan.id ? 'is-selected' : ''}" data-pick-plan="${p.id}">
+                <strong>${p.name} · R$ ${p.price}</strong>
+                <span>${note}</span>
+              </button>`;
+            }).join('')}
+          </div>
+
+          <ul class="cm-trust-checks">
+            <li>Link exclusivo + QR Code ativo por 12 meses</li>
+            <li>Cópia HTML offline independente sua para sempre</li>
+            <li>Edite fotos, capa e carta quando quiser</li>
+            <li>Pix na hora ou Cartão · Garantia de 7 dias (CDC art. 49)</li>
+          </ul>
+
+          <button type="button" class="cm-btn primary" id="b-checkout-btn" style="width:100%;font-size:16px">Pagar R$ ${selectedPlan.price} e liberar agora →</button>
+        </div>
       </div>
       <div class="customizer-bottom"></div>`;
+
+    const checkoutBtn = card.querySelector('#b-checkout-btn');
+    card.querySelectorAll('[data-pick-plan]').forEach((pb) => {
+      pb.addEventListener('click', () => {
+        const picked = eligiblePlans.find((p) => p.id === pb.dataset.pickPlan) || selectedPlan;
+        selectedPlan = picked;
+        state.checkoutPlan = picked.id;
+        saveDraft();
+        card.querySelectorAll('[data-pick-plan]').forEach((x) => x.classList.toggle('is-selected', x === pb));
+        checkoutBtn.textContent = `Pagar R$ ${picked.price} e liberar agora →`;
+      });
+    });
 
     card.querySelector('#b-full-preview').addEventListener('click', () => {
       openLiveDemo(isRetro ? 'retrospectiva' : 'album', state.mode, 1, {
@@ -711,7 +837,7 @@ function renderBuilder() {
       });
     });
 
-    card.querySelector('#b-checkout-btn').addEventListener('click', () => {
+    checkoutBtn.addEventListener('click', () => {
       openOrderModal(selectedPlan.id);
     });
 
@@ -792,7 +918,10 @@ document.getElementById('hero-demo-btn').addEventListener('click', () => {
 });
 
 document.querySelectorAll('[data-open-builder]').forEach((btn) => {
-  btn.addEventListener('click', () => openBuilder(btn.dataset.openBuilder || activeHeroMode));
+  btn.addEventListener('click', () => {
+    const choice = btn.dataset.openBuilder;
+    openBuilder(choice || null, null, choice ? null : 1);
+  });
 });
 
 document.querySelectorAll('[data-exp-tab]').forEach((btn) => {

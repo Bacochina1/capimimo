@@ -21,6 +21,7 @@ export default {async fetch(request,env){
  if(path.startsWith('/api/admin/'))return createAdminAPI(env)(request);
  if(['/admin','/admin/','/admin.html'].includes(path)){if(primary&&url.origin!==primary.origin)return Response.redirect(primary.origin+'/admin',308);url.pathname='/admin';const asset=await env.ASSETS.fetch(new Request(url,request));const response=new Response(asset.body,asset);response.headers.set('X-Robots-Tag','noindex, nofollow, noarchive');response.headers.set('Cache-Control','no-store');response.headers.set('Referrer-Policy','no-referrer');response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");return response;}
  if(path.startsWith('/api/'))return createBillingAPI(billingEnv)(request);
+ if(path==='/criar'||path==='/criar/'){const target=new URL('/?criar=1',url.origin);for(const[k,v]of url.searchParams)if(k!=='criar')target.searchParams.append(k,v);return Response.redirect(target.toString(),302);}
  if(path==='/index.html'||path.endsWith('/index.html')&&publicPages.has(path.slice(0,-10)))return Response.redirect(url.origin+(path==='/index.html'?'/':path.slice(0,-10))+url.search,301);
  if(publicPages.has(path+'/'))return Response.redirect(url.origin+path+'/'+url.search,301);
  const privateGift=/^\/g\/[a-f0-9]{32}$/.test(path);
