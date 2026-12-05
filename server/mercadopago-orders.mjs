@@ -1,9 +1,9 @@
 import {WebhookSignatureValidator} from 'mercadopago';
 
 export const BILLING_PLANS=Object.freeze({
- mimo:{title:'Capimimo · Retrospectiva',cents:1790,formats:['retrospectiva','stories','cartao']},
- historia:{title:'Capimimo · Álbum Interativo',cents:2790,formats:['album','album-casal','album-familia','album-amizade','livro','retrospectiva','stories','cartao']},
- celebrar:{title:'Capimimo · Pacote Completo',cents:5290,formats:['album','album-casal','album-familia','album-amizade','livro','retrospectiva','stories','cartao','convite'],guests:100}
+ mimo:{title:'Capimimo · Um Mimo',cents:1490,formats:['stories','cartao']},
+ historia:{title:'Capimimo · Uma História',cents:2490,formats:['stories','cartao','livro']},
+ celebrar:{title:'Capimimo · Celebrar Juntos',cents:3990,formats:['convite'],guests:100}
 });
 export const mpOrderId=value=>typeof value==='string'&&/^ORD(?:TST)?[A-Z0-9]{20,50}$/.test(value);
 export function moneyCents(value){const s=String(value??'');if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(s))return null;const [whole,part='']=s.split('.');const n=Number(whole)*100+Number(part.padEnd(2,'0'));return Number.isSafeInteger(n)?n:null;}
