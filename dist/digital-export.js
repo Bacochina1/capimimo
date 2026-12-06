@@ -2,7 +2,7 @@ import {cleanPublicDesign} from './public-design.js';
 import {compressGiftPhotos} from './media-compression.js';
 import {ornamentArtwork} from './gift-identity.js';
 import {giftArtworkSource} from './appearance.js';
-import {downloadFile,node} from './experience.js';
+import {downloadFile,node,presetTrackFile} from './experience.js';
 const asDataURL=blob=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(blob);});
 const localSource=async path=>{const response=await fetch(path);if(!response.ok)throw Error('Arquivo indisponível: '+path);return response.text();};
 export async function makeDigitalGift(data,audio){
@@ -15,7 +15,8 @@ export async function makeDigitalGift(data,audio){
  if(!storyAssets.letterSprite)throw Error('Ilustração da carta indisponível.');
  storyAssets.ornaments={};await Promise.all(Object.values(ornamentArtwork).map(async path=>{const response=await fetch(path);if(!response.ok)throw Error('Ilustração indisponível');storyAssets.ornaments[path]=await asDataURL(await response.blob());}));
  const photos=await Promise.all((data.photos?.length?data.photos:data.photo?[{src:data.photo}]:[]).map(async photo=>{const src=photo.src.startsWith('data:')?photo.src:await asDataURL(await(await fetch(photo.src)).blob());return {...photo,src};}));
- const payload={...cleanPublicDesign(data,photos),color:data.color,texture:data.texture,pattern:data.pattern,coverArt:data.coverArt,openingStyle:data.openingStyle,eventDate:data.eventDate,eventPlace:data.eventPlace,theme:data.theme,character:data.character,person:data.person,occasion:data.occasion,appearance:data.appearance,draftId:data.draftId,storyDesign:data.storyDesign,storyAssets,format:'stories',recipient:data.recipient,message:data.message,occasionLabel:data.theme?.label,photo:data.photo,photos,experience:data.experience,audioUrl:audio?.blob?await asDataURL(audio.blob):''};
+ let exportedExperience=data.experience;if(exportedExperience?.sound==='musicbox'&&!exportedExperience.presetAudioUrl){try{const response=await fetch(presetTrackFile(exportedExperience.presetTrack));if(response.ok){const trackBlob=await response.blob();if(trackBlob.size>1000)exportedExperience={...exportedExperience,presetAudioUrl:await asDataURL(trackBlob)};}}catch{}}
+ const payload={...cleanPublicDesign(data,photos),color:data.color,texture:data.texture,pattern:data.pattern,coverArt:data.coverArt,openingStyle:data.openingStyle,eventDate:data.eventDate,eventPlace:data.eventPlace,theme:data.theme,character:data.character,person:data.person,occasion:data.occasion,appearance:data.appearance,draftId:data.draftId,storyDesign:data.storyDesign,storyAssets,format:'stories',recipient:data.recipient,message:data.message,occasionLabel:data.theme?.label,photo:data.photo,photos,experience:exportedExperience,audioUrl:audio?.blob?await asDataURL(audio.blob):''};
  const strip=source=>source.replace(/^import .*?;\s*/gm,'').replace(/\bexport (?=(?:async )?function|const )/g,'');
  const runtime=[strip(appearance),strip(identity),strip(layout),strip(design),strip(experience),strip(sound.split('export function initAudioStudio')[0]),strip(stories)].join('\n').replace(/<\/script/gi,'<\\/script');
  const json=JSON.stringify(payload).replaceAll('<','\\u003c').replaceAll('\u2028','\\u2028').replaceAll('\u2029','\\u2029');
